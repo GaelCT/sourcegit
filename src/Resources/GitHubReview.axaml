@@ -1,0 +1,25 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:String x:Key="Text.GitHubReview.Title">GitHub Pull Requests</x:String>
+  <x:String x:Key="Text.GitHubReview.Remote">GitHub remote</x:String>
+  <x:String x:Key="Text.GitHubReview.Refresh">Refresh</x:String>
+  <x:String x:Key="Text.GitHubReview.OpenOnGitHub">Open on GitHub</x:String>
+  <x:String x:Key="Text.GitHubReview.ChangedFiles">Changed files</x:String>
+  <x:String x:Key="Text.GitHubReview.Checks">Checks</x:String>
+  <x:String x:Key="Text.GitHubReview.ChecksForCommit">Checks for {0}</x:String>
+  <x:String x:Key="Text.GitHubReview.PullRequestChanged">This pull request changed. Refresh to review its latest revision.</x:String>
+  <x:String x:Key="Text.GitHubReview.LoadingPullRequests">Loading pull requests…</x:String>
+  <x:String x:Key="Text.GitHubReview.LoadingFiles">Loading changed files…</x:String>
+  <x:String x:Key="Text.GitHubReview.LoadingChecks">Loading checks…</x:String>
+  <x:String x:Key="Text.GitHubReview.NoPullRequests">No open pull requests.</x:String>
+  <x:String x:Key="Text.GitHubReview.NoFiles">No changed files.</x:String>
+  <x:String x:Key="Text.GitHubReview.FileLimit">GitHub shows up to 3,000 changed files here. Open the PR on GitHub for more details.</x:String>
+  <x:String x:Key="Text.GitHubReview.NoPatch">A preview is unavailable for this file. Open the PR on GitHub to inspect it.</x:String>
+  <x:String x:Key="Text.GitHubReview.NoHead">The PR head commit is unavailable.</x:String>
+  <x:String x:Key="Text.GitHubReview.NoChecks">GitHub reported no checks for this commit.</x:String>
+  <x:String x:Key="Text.GitHubReview.RateLimited">GitHub refused this request or limited the request rate.</x:String>
+  <x:String x:Key="Text.GitHubReview.Unavailable">GitHub could not find this resource or requires access. This view supports public repositories.</x:String>
+  <x:String x:Key="Text.GitHubReview.HttpError">GitHub returned HTTP {0}.</x:String>
+  <x:String x:Key="Text.GitHubReview.TimedOut">The request to GitHub timed out.</x:String>
+  <x:String x:Key="Text.GitHubReview.ReadError">Could not read the response from GitHub.</x:String>
+</ResourceDictionary>

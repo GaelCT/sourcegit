@@ -114,6 +114,19 @@
         </ListBoxItem>
       </ListBox>
       
+      <Button Grid.Row="1"
+              Classes="icon_button"
+              Width="40" Height="40"
+              Margin="4,0"
+              VerticalAlignment="Top"
+              IsVisible="{Binding HasGitHubRemote}"
+              Click="OnOpenGitHubReview"
+              AutomationProperties.Name="{DynamicResource Text.GitHubReview.Title}"
+              ToolTip.Tip="{DynamicResource Text.GitHubReview.Title}"
+              ToolTip.Placement="Right">
+        <Path Width="18" Height="18" Data="{StaticResource Icons.CreatePR}"/>
+      </Button>
+
       <Button Grid.Row="2"
               Classes="icon_button"
               Width="40" Height="40"

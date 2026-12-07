@@ -92,6 +92,14 @@ namespace SourceGit.Views
             UpdateLeftSidebarLayout();
         }
 
+        private void OnOpenGitHubReview(object sender, RoutedEventArgs e)
+        {
+            if (DataContext is ViewModels.Repository { HasGitHubRemote: true } repo)
+                this.ShowWindow(new GitHubReview { DataContext = new ViewModels.GitHubReview(repo.Remotes) });
+
+            e.Handled = true;
+        }
+
         private async void OnOpenConfigure(object sender, RoutedEventArgs e)
         {
             if (DataContext is ViewModels.Repository repo)

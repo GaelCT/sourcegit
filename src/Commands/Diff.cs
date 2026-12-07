@@ -38,10 +38,14 @@ namespace SourceGit.Commands
         private const int MAX_INLINE_CONTENT_LENGTH = 1024;
         private const int MAX_INLINE_CHUNKS_PER_LINE = 16;
 
-        public Diff(string repo, Models.DiffOption opt, int numContextLines, bool ignoreWhitespace, bool ignoreCRAtEOL)
+        private Diff()
         {
             _result.TextDiff = new Models.TextDiff();
+        }
 
+        public Diff(string repo, Models.DiffOption opt, int numContextLines, bool ignoreWhitespace, bool ignoreCRAtEOL)
+            : this()
+        {
             WorkingDirectory = repo;
             Context = repo;
 
@@ -57,6 +61,16 @@ namespace SourceGit.Commands
             Args = builder.ToString();
         }
 
+        internal static Models.TextDiff ParseTextPatch(string patch)
+        {
+            if (string.IsNullOrEmpty(patch))
+                return null;
+
+            var parser = new Diff();
+            parser.ParseBuffer(new ArraySegment<byte>(Encoding.UTF8.GetBytes(patch)));
+            return parser.FinishParsing().TextDiff;
+        }
+
         public async Task<Models.DiffResult> ReadAsync()
         {
             try
@@ -69,25 +83,7 @@ namespace SourceGit.Commands
                 await proc.StandardOutput.BaseStream.CopyToAsync(ms, CancellationToken).ConfigureAwait(false);
 
                 if (ms.TryGetBuffer(out var buffer))
-                {
-                    var start = buffer.Offset;
-                    var end = buffer.Offset + buffer.Count;
-                    while (start < end)
-                    {
-                        var lineEnd = Array.IndexOf(buffer.Array, (byte)'\n', start);
-                        if (lineEnd < 0)
-                        {
-                            ParseLine(buffer[start..]);
-                            break;
-                        }
-
-                        ParseLine(buffer[start..lineEnd]);
-                        if (_result.IsBinary)
-                            break;
-
-                        start = lineEnd + 1;
-                    }
-                }
+                    ParseBuffer(buffer);
 
                 await proc.WaitForExitAsync(CancellationToken).ConfigureAwait(false);
             }
@@ -96,6 +92,30 @@ namespace SourceGit.Commands
                 // Ignore exceptions.
             }
 
+            return FinishParsing();
+        }
+
+        private void ParseBuffer(ArraySegment<byte> buffer)
+        {
+            for (var offset = 0; offset < buffer.Count;)
+            {
+                var lineEnd = buffer.AsSpan(offset).IndexOf((byte)'\n');
+                if (lineEnd < 0)
+                {
+                    ParseLine(buffer[offset..]);
+                    break;
+                }
+
+                ParseLine(buffer.Slice(offset, lineEnd));
+                if (_result.IsBinary)
+                    break;
+
+                offset += lineEnd + 1;
+            }
+        }
+
+        private Models.DiffResult FinishParsing()
+        {
             if (_isLFS || _result.IsBinary || _result.TextDiff.Lines.Count == 0)
             {
                 _result.TextDiff = null;

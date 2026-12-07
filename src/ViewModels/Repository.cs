@@ -148,6 +148,8 @@ namespace SourceGit.ViewModels
             }
         }
 
+        public bool HasGitHubRemote => _remotes?.Exists(remote => Models.GitHubRepository.FromRemote(remote) != null) == true;
+
         public List<Models.Remote> Remotes
         {
             get => _remotes;
@@ -157,6 +159,8 @@ namespace SourceGit.ViewModels
                 {
                     if (_histories != null)
                         _histories.HasSingleRemote = value != null && value.Count == 1;
+
+                    OnPropertyChanged(nameof(HasGitHubRemote));
                 }
             }
         }

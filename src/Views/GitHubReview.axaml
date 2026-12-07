@@ -1,0 +1,127 @@
+<v:ChromelessWindow xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:m="using:SourceGit.Models"
+                    xmlns:vm="using:SourceGit.ViewModels"
+                    xmlns:v="using:SourceGit.Views"
+                    x:Class="SourceGit.Views.GitHubReview"
+                    x:DataType="vm:GitHubReview"
+                    x:Name="ThisControl"
+                    Icon="/App.ico"
+                    Title="{DynamicResource Text.GitHubReview.Title}"
+                    Width="1120"
+                    Height="740"
+                    MinWidth="720"
+                    MinHeight="490">
+  <Grid RowDefinitions="Auto,Auto,*">
+    <Grid Grid.Row="0" Height="28" IsVisible="{Binding !#ThisControl.UseSystemWindowFrame}">
+      <Border Background="{DynamicResource Brush.TitleBar}"
+              BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Brush.Border0}"
+              DoubleTapped="MaximizeOrRestoreWindow" PointerPressed="BeginMoveWindow"/>
+      <TextBlock Classes="bold"
+                 HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                 Text="{DynamicResource Text.GitHubReview.Title}"/>
+      <v:CaptionButtons HorizontalAlignment="Right" IsVisible="{OnPlatform True, macOS=False}"/>
+    </Grid>
+
+    <Border Grid.Row="1" Padding="12,8" Background="{DynamicResource Brush.ToolBar}">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+        <ComboBox ItemsSource="{Binding Remotes}" SelectedItem="{Binding SelectedRemote, Mode=TwoWay}"
+                  HorizontalAlignment="Stretch" MaxWidth="420"
+                  ToolTip.Tip="{DynamicResource Text.GitHubReview.Remote}"
+                  AutomationProperties.Name="{DynamicResource Text.GitHubReview.Remote}">
+          <ComboBox.ItemTemplate>
+            <DataTemplate DataType="m:GitHubRepository">
+              <TextBlock Text="{Binding DisplayName}"/>
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <Button Grid.Column="1" Classes="flat" Click="OnRefresh"
+                Content="{DynamicResource Text.GitHubReview.Refresh}"/>
+        <Button Grid.Column="2" Classes="flat" Click="OnOpenPullRequest"
+                IsEnabled="{Binding HasPullRequest}" Content="{DynamicResource Text.GitHubReview.OpenOnGitHub}"/>
+      </Grid>
+    </Border>
+
+    <Grid Grid.Row="2" ColumnDefinitions="260,4,*">
+      <Grid Grid.Column="0" RowDefinitions="Auto,*" Margin="8">
+        <TextBlock Margin="4,4,4,8" TextWrapping="Wrap" Text="{Binding PullRequestsStatus}"/>
+        <ListBox Grid.Row="1" ItemsSource="{Binding PullRequests}"
+                 SelectedItem="{Binding SelectedPullRequest, Mode=TwoWay}"
+                 AutomationProperties.Name="{DynamicResource Text.GitHubReview.Title}">
+          <ListBox.ItemTemplate>
+            <DataTemplate DataType="m:GitHubPullRequest">
+              <StackPanel Spacing="2" Margin="0,3">
+                <TextBlock Text="{Binding DisplayTitle}" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding Author.Login}" Foreground="{DynamicResource Brush.FG2}" FontSize="11"/>
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Grid>
+      <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="{DynamicResource Brush.Border2}"/>
+
+      <Grid Grid.Column="2" RowDefinitions="Auto,*,Auto" IsVisible="{Binding HasPullRequest}">
+        <StackPanel Margin="12,8" Spacing="4">
+          <TextBlock Classes="bold" Text="{Binding SelectedPullRequest.DisplayTitle}" TextWrapping="Wrap"/>
+          <TextBlock Text="{Binding SelectedPullRequest.BranchSummary}"
+                     TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Brush.FG2}"/>
+        </StackPanel>
+
+        <Grid Grid.Row="1" ColumnDefinitions="230,4,*" Margin="8,0,8,8">
+          <Grid Grid.Column="0" RowDefinitions="Auto,Auto,*">
+            <TextBlock Classes="bold" Margin="4,4,4,6" Text="{DynamicResource Text.GitHubReview.ChangedFiles}"/>
+            <TextBlock Grid.Row="1" Margin="4,0" Text="{Binding FilesStatus}" TextWrapping="Wrap"/>
+            <ListBox Grid.Row="2" ItemsSource="{Binding Files}" SelectedItem="{Binding SelectedFile, Mode=TwoWay}"
+                     AutomationProperties.Name="{DynamicResource Text.GitHubReview.ChangedFiles}">
+              <ListBox.ItemTemplate>
+                <DataTemplate DataType="m:GitHubPullRequestFile">
+                  <StackPanel Spacing="3" Margin="0,3" ToolTip.Tip="{Binding DisplayPath}">
+                    <TextBlock Text="{Binding DisplayPath}" TextTrimming="CharacterEllipsis"/>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6"
+                          TextBlock.Foreground="{DynamicResource Brush.FG2}">
+                      <TextBlock Text="{Binding Status}" FontSize="11"/>
+                      <TextBlock Grid.Column="1" Text="{Binding DisplayChanges}" FontSize="11"/>
+                    </Grid>
+                  </StackPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </Grid>
+
+          <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="{DynamicResource Brush.Border2}"/>
+          <Border Grid.Column="2" Background="{DynamicResource Brush.Contents}">
+            <Grid>
+              <Grid IsVisible="{Binding Diff, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <v:TextDiffView DataContext="{Binding Diff}"/>
+              </Grid>
+              <TextBlock Margin="12" VerticalAlignment="Center" HorizontalAlignment="Center" TextWrapping="Wrap"
+                         IsVisible="{Binding IsPatchUnavailable}"
+                         Text="{DynamicResource Text.GitHubReview.NoPatch}"/>
+            </Grid>
+          </Border>
+        </Grid>
+
+        <Border Grid.Row="2" Padding="12,8" BorderThickness="0,1,0,0"
+                BorderBrush="{DynamicResource Brush.Border2}">
+          <StackPanel Spacing="5">
+            <TextBlock Classes="bold" Text="{Binding ChecksHeading}"/>
+            <TextBlock Text="{Binding ChecksStatus}" TextWrapping="Wrap"/>
+            <ScrollViewer MaxHeight="140">
+              <ItemsControl ItemsSource="{Binding Checks}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="m:GitHubCheckRun">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,2">
+                      <Button Classes="flat" Click="OnOpenCheck" HorizontalAlignment="Left"
+                              IsEnabled="{Binding CanOpen}" Content="{Binding Name}"/>
+                      <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding DisplayStatus}"/>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </StackPanel>
+        </Border>
+      </Grid>
+    </Grid>
+  </Grid>
+</v:ChromelessWindow>
