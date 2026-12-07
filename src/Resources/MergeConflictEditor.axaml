@@ -1,0 +1,18 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:String x:Key="Text.MergeConflictEditor.Base">BASE</x:String>
+  <x:String x:Key="Text.MergeConflictEditor.NoBase">This file has no common ancestor.</x:String>
+  <x:String x:Key="Text.MergeConflictEditor.OriginalVersions">Original versions</x:String>
+  <x:String x:Key="Text.MergeConflictEditor.EditConflict">Edit resolution…</x:String>
+  <x:String x:Key="Text.MergeConflictEditor.ApplyResolution">Apply resolution</x:String>
+  <x:String x:Key="Text.MergeConflictEditor.EditResult">Edit full result</x:String>
+  <x:String x:Key="Text.MergeConflictEditor.ResetResult">Back to conflict blocks</x:String>
+  <x:String x:Key="Text.MergeConflictEditor.ConfirmResetResult">Discard edits to the full result and return to the individual conflict choices?</x:String>
+  <x:String x:Key="Text.MergeConflictEditor.UnsupportedFile">The built-in merge editor supports ordinary text conflicts. Open this file in the external merge tool.</x:String>
+  <x:String x:Key="Text.MergeConflictEditor.NoMarkers">The file has no conflict markers. Review it in Local Changes before staging.</x:String>
+  <x:String x:Key="Text.MergeConflictEditor.LoadFailed">Could not open this conflict. {0}</x:String>
+  <x:String x:Key="Text.MergeConflictEditor.FileChanged">The file, index, or Git attributes changed after you opened the editor. Reopen the conflict to review the latest version.</x:String>
+  <x:String x:Key="Text.MergeConflictEditor.ResultHasMarkers">Remove the remaining conflict markers before staging.</x:String>
+  <x:String x:Key="Text.MergeConflictEditor.SaveFailed">Could not save the merged file. {0}</x:String>
+  <x:String x:Key="Text.MergeConflictEditor.StageFailed">The merged file was saved. Git could not stage it. {0}</x:String>
+</ResourceDictionary>

@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-
 namespace SourceGit.Models
 {
     public enum ConflictFileState
@@ -24,6 +22,7 @@ namespace SourceGit.Models
         UseTheirs,
         UseBothMineFirst,
         UseBothTheirsFirst,
+        Custom,
     }
 
     public enum ConflictLineType
@@ -81,12 +80,11 @@ namespace SourceGit.Models
         public int StartLineInOriginal { get; set; }
         public int EndLineInOriginal { get; set; }
 
-        public string StartMarker { get; set; } = "<<<<<<<";
-        public string SeparatorMarker { get; set; } = "=======";
-        public string EndMarker { get; set; } = ">>>>>>>";
-
-        public List<string> OursContent { get; set; } = new();
-        public List<string> TheirsContent { get; set; } = new();
+        public int StartLineInPreview { get; set; }
+        public int EndLineInPreview { get; set; }
+        public int OursEnd { get; set; }
+        public int SeparatorLine { get; set; }
+        public string CustomContent { get; set; } = string.Empty;
 
         public bool IsResolved { get; set; } = false;
         public ConflictResolution ResolutionType { get; set; } = ConflictResolution.None;

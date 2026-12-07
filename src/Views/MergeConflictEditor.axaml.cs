@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using System.Threading.Tasks;
 
 using Avalonia;
 using Avalonia.Controls;
@@ -542,7 +543,7 @@ namespace SourceGit.Views
             for (var i = 0; i < vm.ConflictRegions.Count; i++)
             {
                 var r = vm.ConflictRegions[i];
-                if (r.StartLineInOriginal <= lineIdx && r.EndLineInOriginal >= lineIdx)
+                if (r.StartLineInPreview <= lineIdx && r.EndLineInPreview >= lineIdx)
                 {
                     if (r.IsResolved && panel != Models.ConflictPanelType.Result)
                     {
@@ -550,8 +551,8 @@ namespace SourceGit.Views
                         return;
                     }
 
-                    var startLine = r.StartLineInOriginal + 1;
-                    var endLine = r.EndLineInOriginal + 1;
+                    var startLine = r.StartLineInPreview + 1;
+                    var endLine = r.EndLineInPreview + 1;
                     if (startLine > Document.LineCount || endLine > Document.LineCount)
                     {
                         vm.SelectedChunk = null;
@@ -617,13 +618,16 @@ namespace SourceGit.Views
                 return;
 
             var total = vm.OursLines.Count;
+            if (total == 0)
+                return;
+
             var unitHeight = Bounds.Height / (total * 1.0);
             var conflicts = vm.ConflictRegions;
             var blockBGs = new SolidColorBrush[] { new(Colors.Red, 0.6), new(Colors.Green, 0.6) };
             foreach (var c in conflicts)
             {
-                var topY = c.StartLineInOriginal * unitHeight;
-                var bottomY = (c.EndLineInOriginal + 1) * unitHeight;
+                var topY = c.StartLineInPreview * unitHeight;
+                var bottomY = (c.EndLineInPreview + 1) * unitHeight;
                 var bg = blockBGs[c.IsResolved ? 1 : 0];
                 context.DrawRectangle(bg, null, new Rect(0, topY, Bounds.Width, bottomY - topY));
             }
@@ -711,6 +715,13 @@ namespace SourceGit.Views
                 UpdatePopupVisibility();
         }
 
+        protected override async void OnOpened(EventArgs e)
+        {
+            base.OnOpened(e);
+            if (DataContext is ViewModels.MergeConflictEditor vm)
+                await vm.LoadAsync();
+        }
+
         protected override async void OnClosing(WindowClosingEventArgs e)
         {
             base.OnClosing(e);
@@ -718,7 +729,13 @@ namespace SourceGit.Views
             if (DataContext is not ViewModels.MergeConflictEditor vm)
                 return;
 
-            if (_forceClose || vm.UnsolvedCount == vm.ConflictRegions.Count)
+            if (vm.IsBusy)
+            {
+                e.Cancel = true;
+                return;
+            }
+
+            if (_forceClose || !vm.HasChanges)
                 return;
 
             e.Cancel = true;
@@ -771,9 +788,9 @@ namespace SourceGit.Views
                     for (var i = vm.ConflictRegions.Count - 1; i >= 0; i--)
                     {
                         var r = vm.ConflictRegions[i];
-                        if (r.StartLineInOriginal < minLineIdx && !r.IsResolved)
+                        if (r.StartLineInPreview < minLineIdx && !r.IsResolved)
                         {
-                            OursPresenter.ScrollToLine(r.StartLineInOriginal + 1);
+                            OursPresenter.ScrollToLine(r.StartLineInPreview + 1);
                             break;
                         }
                     }
@@ -814,9 +831,9 @@ namespace SourceGit.Views
                     for (var i = 0; i < vm.ConflictRegions.Count; i++)
                     {
                         var r = vm.ConflictRegions[i];
-                        if (r.StartLineInOriginal > maxLineIdx && !r.IsResolved)
+                        if (r.StartLineInPreview > maxLineIdx && !r.IsResolved)
                         {
-                            OursPresenter.ScrollToLine(r.StartLineInOriginal + 1);
+                            OursPresenter.ScrollToLine(r.StartLineInPreview + 1);
                             break;
                         }
                     }
@@ -863,6 +880,60 @@ namespace SourceGit.Views
             }
         }
 
+        private async void OnEditConflict(object sender, RoutedEventArgs e)
+        {
+            if (DataContext is not ViewModels.MergeConflictEditor { SelectedChunk: { } chunk } vm)
+                return;
+
+            var dialog = new MergeConflictCustom();
+            dialog.SetInitialText(vm.GetCustomTemplate(chunk.ConflictIndex));
+            var result = await dialog.ShowDialog<string>(this);
+            if (result != null)
+                vm.ResolveCustom(chunk.ConflictIndex, result);
+        }
+
+        private void OnEditResult(object sender, RoutedEventArgs e)
+        {
+            if (DataContext is ViewModels.MergeConflictEditor vm && vm.StartEditingResult())
+            {
+                EditableResult.Text = vm.ResultText;
+                EditableResult.Focus();
+            }
+        }
+
+        private void OnResultTextChanged(object sender, EventArgs e)
+        {
+            if (DataContext is ViewModels.MergeConflictEditor { IsEditingResult: true } vm)
+                vm.ResultText = EditableResult.Text;
+        }
+
+        private async void OnResetResult(object sender, RoutedEventArgs e)
+        {
+            if (DataContext is ViewModels.MergeConflictEditor vm &&
+                await ConfirmAsync("MergeConflictEditor.ConfirmResetResult"))
+                vm.ResetResultEditing();
+        }
+
+        private async void OnOpenExternal(object sender, RoutedEventArgs e)
+        {
+            if (DataContext is not ViewModels.MergeConflictEditor vm ||
+                (vm.HasChanges && !await ConfirmAsync("MergeConflictEditor.UnsavedChanges")))
+                return;
+
+            if (await vm.OpenExternalAsync())
+            {
+                _forceClose = true;
+                Close();
+            }
+        }
+
+        private Task<bool> ConfirmAsync(string key)
+        {
+            var dialog = new Confirm();
+            dialog.SetData(App.Text(key), Models.ConfirmButtonType.YesNo);
+            return dialog.ShowDialog<bool>(this);
+        }
+
         private void CloseWindow(object sender, RoutedEventArgs e)
         {
             Close();
@@ -876,7 +947,7 @@ namespace SourceGit.Views
             ResultPopup.IsVisible = false;
             ResultUndoPopup.IsVisible = false;
 
-            if (DataContext is not ViewModels.MergeConflictEditor vm)
+            if (DataContext is not ViewModels.MergeConflictEditor { IsEditingResult: false, IsBusy: false } vm)
                 return;
 
             var chunk = vm.SelectedChunk;

@@ -6,13 +6,14 @@
                     xmlns:vm="using:SourceGit.ViewModels"
                     xmlns:v="using:SourceGit.Views"
                     xmlns:c="using:SourceGit.Converters"
+                    xmlns:ae="using:AvaloniaEdit"
                     mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="800"
                     x:Class="SourceGit.Views.MergeConflictEditor"
                     x:DataType="vm:MergeConflictEditor"
                     x:Name="ThisControl"
                     Icon="/App.ico"
                     Title="{DynamicResource Text.MergeConflictEditor.Title}"
-                    MinWidth="1024" MinHeight="600">
+                    Width="1200" Height="770" MinWidth="960" MinHeight="600">
   <Grid RowDefinitions="Auto,32,*,32">
     <!-- TitleBar -->
     <Grid Grid.Row="0" Height="28" IsVisible="{Binding !#ThisControl.UseSystemWindowFrame}">
@@ -37,7 +38,7 @@
 
     <!-- Toolbar -->
     <Border Grid.Row="1" Padding="8,0" Background="{DynamicResource Brush.ToolBar}" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Brush.Border2}">
-      <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto">
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto">
         <Path Grid.Column="0" Width="14" Height="14" Data="{StaticResource Icons.File}"/>
 
         <TextBlock Grid.Column="1"
@@ -52,6 +53,7 @@
                 ToolTip.Tip="{DynamicResource Text.MergeConflictEditor.PrevConflict}"
                 Click="OnGotoPrevConflict"
                 HotKey="{OnPlatform Ctrl+Up, macOS=⌘+Up}"
+                IsVisible="{Binding !ShowOriginals}"
                 IsEnabled="{Binding UnsolvedCount, Converter={x:Static c:IntConverters.IsGreaterThanZero}, Mode=OneWay}">
           <Path Width="12" Height="12" Margin="0,6,0,0" Data="{StaticResource Icons.Up}"/>
         </Button>
@@ -62,6 +64,7 @@
                 ToolTip.Tip="{DynamicResource Text.MergeConflictEditor.NextConflict}"
                 Click="OnGotoNextConflict"
                 HotKey="{OnPlatform Ctrl+Down, macOS=⌘+Down}"
+                IsVisible="{Binding !ShowOriginals}"
                 IsEnabled="{Binding UnsolvedCount, Converter={x:Static c:IntConverters.IsGreaterThanZero}, Mode=OneWay}">
           <Path Width="12" Height="12" Margin="0,6,0,0" Data="{StaticResource Icons.Down}"/>
         </Button>
@@ -71,6 +74,7 @@
                 Width="32"
                 ToolTip.Tip="{DynamicResource Text.GotoLine}"
                 Click="OnGotoLine"
+                IsVisible="{Binding !ShowOriginals}"
                 HotKey="{OnPlatform Ctrl+G, macOS=⌘+G}">
           <TextBlock Text="Ln" FontSize="10" FontFamily="{DynamicResource Fonts.Monospace}" Margin="0,2,0,0"/>
         </Button>
@@ -79,13 +83,16 @@
                    Margin="8,0,0,0"
                    Text="{Binding UnsolvedCount, Converter={x:Static c:IntConverters.ToUnsolvedDesc}, Mode=OneWay}"
                    VerticalAlignment="Center"/>
+        <CheckBox Grid.Column="6" Margin="12,0,0,0" VerticalAlignment="Center"
+                  IsChecked="{Binding ShowOriginals, Mode=TwoWay}"
+                  Content="{DynamicResource Text.MergeConflictEditor.OriginalVersions}"/>
       </Grid>
     </Border>
 
     <!-- Main Content -->
     <Grid Grid.Row="2" RowDefinitions="*,*" ColumnDefinitions="*,20">
-      <!-- Mine and Theirs Panels (Side-by-Side) -->
-      <Grid Grid.Row="0" Grid.Column="0" ColumnDefinitions="*,*" Margin="4,4,4,2">
+      <!-- Source versions -->
+      <Grid Grid.Row="0" Grid.Column="0" ColumnDefinitions="*,*,*" Margin="4,4,4,2">
         <!-- Mine (Ours) Panel -->
         <Border Grid.Column="0" Margin="0,0,2,0">
           <Grid RowDefinitions="26,*">
@@ -124,6 +131,7 @@
             </Border>
             <Grid Grid.Row="1" Background="{DynamicResource Brush.Contents}">
               <v:MergeConflictTextPresenter x:Name="OursPresenter"
+                                            IsVisible="{Binding !ShowOriginals}"
                                             PanelType="Ours"
                                             Lines="{Binding OursLines, Mode=OneWay}"
                                             MaxLineNumber="{Binding MaxLineNumber}"
@@ -134,6 +142,10 @@
                                             OursContentBackground="{DynamicResource Brush.Conflict.MineBG}"
                                             BorderThickness="1"
                                             BorderBrush="{DynamicResource Brush.Border2}"/>
+              <TextBox IsVisible="{Binding ShowOriginals}" Text="{Binding MineText, Mode=OneWay}"
+                       AcceptsReturn="True" IsReadOnly="True" BorderThickness="1" CornerRadius="0"
+                       BorderBrush="{DynamicResource Brush.Border2}" FontFamily="{DynamicResource Fonts.Monospace}"
+                       ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto"/>
               <Border x:Name="MinePopup"
                       IsVisible="False"
                       VerticalAlignment="Top"
@@ -153,8 +165,20 @@
           </Grid>
         </Border>
 
+        <Border Grid.Column="1" Margin="2,0" BorderThickness="1" BorderBrush="{DynamicResource Brush.Border2}">
+          <Grid RowDefinitions="25,*">
+            <Border Padding="8,0" Background="{DynamicResource Brush.Popup}" BorderThickness="0,0,0,1"
+                    BorderBrush="{DynamicResource Brush.Border2}">
+              <TextBlock Text="{DynamicResource Text.MergeConflictEditor.Base}" FontWeight="Bold" VerticalAlignment="Center"/>
+            </Border>
+            <TextBox Grid.Row="1" Text="{Binding BaseText, Mode=OneWay}" AcceptsReturn="True" IsReadOnly="True"
+                     BorderThickness="0" CornerRadius="0" FontFamily="{DynamicResource Fonts.Monospace}"
+                     ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto"/>
+          </Grid>
+        </Border>
+
         <!-- Theirs Panel -->
-        <Border Grid.Column="1" Margin="2,0,0,0">
+        <Border Grid.Column="2" Margin="2,0,0,0">
           <Grid RowDefinitions="26,*">
             <Border Grid.Row="0" Padding="8,0" Background="{DynamicResource Brush.Popup}" BorderThickness="1,1,1,0" BorderBrush="{DynamicResource Brush.Border2}">
               <Grid ColumnDefinitions="Auto,*">
@@ -191,6 +215,7 @@
             </Border>
             <Grid Grid.Row="1" Background="{DynamicResource Brush.Contents}">
               <v:MergeConflictTextPresenter x:Name="TheirsPresenter"
+                                            IsVisible="{Binding !ShowOriginals}"
                                             PanelType="Theirs"
                                             Lines="{Binding TheirsLines, Mode=OneWay}"
                                             MaxLineNumber="{Binding MaxLineNumber}"
@@ -201,6 +226,10 @@
                                             OursContentBackground="{DynamicResource Brush.Conflict.MineBG}"
                                             BorderThickness="1"
                                             BorderBrush="{DynamicResource Brush.Border2}"/>
+              <TextBox IsVisible="{Binding ShowOriginals}" Text="{Binding TheirsText, Mode=OneWay}"
+                       AcceptsReturn="True" IsReadOnly="True" BorderThickness="1" CornerRadius="0"
+                       BorderBrush="{DynamicResource Brush.Border2}" FontFamily="{DynamicResource Fonts.Monospace}"
+                       ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto"/>
               <Border x:Name="TheirsPopup"
                       IsVisible="False"
                       VerticalAlignment="Top"
@@ -229,6 +258,7 @@
           </Border>
           <Grid Grid.Row="1" Background="{DynamicResource Brush.Contents}">
             <v:MergeConflictTextPresenter x:Name="ResultPresenter"
+                                          IsVisible="{Binding ShowConflictResult}"
                                           PanelType="Result"
                                           Lines="{Binding ResultLines, Mode=OneWay}"
                                           MaxLineNumber="{Binding MaxLineNumber}"
@@ -239,6 +269,11 @@
                                           OursContentBackground="{DynamicResource Brush.Conflict.MineBG}"
                                           BorderThickness="1"
                                           BorderBrush="{DynamicResource Brush.Border2}"/>
+            <ae:TextEditor x:Name="EditableResult"
+                           IsVisible="{Binding IsEditingResult}" IsReadOnly="{Binding IsBusy}"
+                           HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                           ShowLineNumbers="True" BorderThickness="1" BorderBrush="{DynamicResource Brush.Border2}"
+                           FontFamily="{DynamicResource Fonts.Monospace}" TextChanged="OnResultTextChanged"/>
             <Border x:Name="ResultPopup"
                     IsVisible="False"
                     VerticalAlignment="Top"
@@ -278,6 +313,8 @@
                     </MenuFlyout>
                   </Button.Flyout>
                 </Button>
+                <Button Classes="flat primary" Click="OnEditConflict"
+                        Content="{DynamicResource Text.MergeConflictEditor.EditConflict}"/>
               </StackPanel>
             </Border>
             <Border x:Name="ResultUndoPopup"
@@ -290,17 +327,21 @@
                     CornerRadius="4"
                     Padding="4,2"
                     BoxShadow="0 2 8 0 #40000000">
-              <Button Classes="flat"
-                      Content="{DynamicResource Text.MergeConflictEditor.Undo}"
-                      Command="{Binding Resolve}"
-                      CommandParameter="{x:Static m:ConflictResolution.None}"/>
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <Button Classes="flat" Click="OnEditConflict"
+                        Content="{DynamicResource Text.MergeConflictEditor.EditConflict}"/>
+                <Button Classes="flat"
+                        Content="{DynamicResource Text.MergeConflictEditor.Undo}"
+                        Command="{Binding Resolve}"
+                        CommandParameter="{x:Static m:ConflictResolution.None}"/>
+              </StackPanel>
             </Border>
           </Grid>
         </Grid>
       </Border>
 
       <!-- Minimap -->
-      <Border Grid.Row="0" Grid.RowSpan="2" Grid.Column="1"
+      <Border Grid.Row="0" Grid.RowSpan="2" Grid.Column="1" IsVisible="{Binding ShowConflictResult}"
               Margin="0,4,4,4"
               BorderThickness="1" BorderBrush="{DynamicResource Brush.Border2}">
         <v:MergeConflictMinimap DisplayRange="{Binding #ResultPresenter.DisplayRange, Mode=OneWay}"
@@ -347,10 +388,18 @@
               HorizontalAlignment="Center" VerticalAlignment="Top"
               HotKey="{OnPlatform Ctrl+S, macOS=⌘+S}"
               Click="OnSaveAndStage"
-              IsEnabled="{Binding UnsolvedCount, Converter={x:Static c:IntConverters.IsZero}}">
+              IsEnabled="{Binding CanSave}">
         <TextBlock Text="{DynamicResource Text.MergeConflictEditor.SaveAndStage}"/>
       </Button>
 
+      <Button Classes="flat" Click="OnEditResult" IsEnabled="{Binding CanStartEditing}"
+              IsVisible="{Binding ShowConflictResult}"
+              Content="{DynamicResource Text.MergeConflictEditor.EditResult}"/>
+      <Button Classes="flat" Click="OnResetResult" IsEnabled="{Binding !IsBusy}"
+              IsVisible="{Binding IsEditingResult}"
+              Content="{DynamicResource Text.MergeConflictEditor.ResetResult}"/>
+      <Button Classes="flat" Click="OnOpenExternal" IsEnabled="{Binding !IsBusy}"
+              Content="{DynamicResource Text.ChangeCM.MergeExternal}"/>
       <Button Classes="flat"
               Width="80"
               Content="{DynamicResource Text.Cancel}"

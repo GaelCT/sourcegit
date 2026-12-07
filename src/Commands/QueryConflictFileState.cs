@@ -1,52 +1,37 @@
-﻿using System;
-using System.Diagnostics;
+using System;
+using System.ComponentModel;
+using System.IO;
 using System.Threading.Tasks;
 
 namespace SourceGit.Commands
 {
-    public class QueryConflictFileState : Command
+    public class QueryConflictFileState(string repo, Models.Change change)
     {
-        public QueryConflictFileState(string repo, Models.Change change)
-        {
-            var opt = new Models.DiffOption(change, true);
-
-            WorkingDirectory = repo;
-            Context = repo;
-            Args = $"diff --no-color --no-ext-diff --no-textconv --full-index --patch {opt}";
-        }
-
         public async Task<Models.ConflictFileState> GetResultAsync()
         {
             try
             {
-                using var proc = new Process();
-                proc.StartInfo = CreateGitStartInfo(true);
-                proc.Start();
+                var path = Path.Combine(repo, change.Path);
+                if ((File.GetAttributes(path) & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)
+                    return Models.ConflictFileState.Unknown;
 
-                var isBinary = false;
-                var tokenCount = 0;
-
-                while (await proc.StandardOutput.ReadLineAsync().ConfigureAwait(false) is { } line)
-                {
-                    if (isBinary)
-                        continue;
-
-                    if (line.StartsWith("Binary files ", StringComparison.Ordinal))
-                        isBinary = true;
-                    else if (line.StartsWith("++<<<<<<<", StringComparison.Ordinal) ||
-                        line.StartsWith("++=======", StringComparison.Ordinal) ||
-                        line.StartsWith("++>>>>>>>", StringComparison.Ordinal))
-                        tokenCount++;
-                }
-
-                await proc.WaitForExitAsync().ConfigureAwait(false);
-
-                if (isBinary)
+                var attrs = await new ConflictFile(repo, change.Path).ReadAttributesAsync().ConfigureAwait(false);
+                if (attrs.Binary)
                     return Models.ConflictFileState.UnmergedBinary;
 
-                return tokenCount == 0 ? Models.ConflictFileState.Resolved : Models.ConflictFileState.UnmergedText;
+                var bytes = await File.ReadAllBytesAsync(path).ConfigureAwait(false);
+                var content = new Models.MergeConflictDocument(bytes, attrs.WorkingTreeEncoding, attrs.MarkerSize);
+                return content.Regions.Count > 0 ? Models.ConflictFileState.UnmergedText : Models.ConflictFileState.Resolved;
             }
-            catch
+            catch (InvalidDataException)
+            {
+                return Models.ConflictFileState.Unknown;
+            }
+            catch (ArgumentException)
+            {
+                return Models.ConflictFileState.UnmergedBinary;
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or Win32Exception or NotSupportedException)
             {
                 return Models.ConflictFileState.Unknown;
             }

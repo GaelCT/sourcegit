@@ -11,6 +11,7 @@
         <ResourceInclude Source="/Resources/Fonts.axaml"/>
         <ResourceInclude Source="/Resources/Themes.axaml"/>
         <ResourceInclude Source="/Resources/GitHubReview.axaml"/>
+        <ResourceInclude Source="/Resources/MergeConflictEditor.axaml"/>
       </ResourceDictionary.MergedDictionaries>
 
       <ResourceInclude x:Key="ca_ES" Source="/Resources/Locales/ca_ES.axaml"/>
