@@ -61,6 +61,21 @@ namespace SourceGit.Models
         [JsonPropertyName("user")]
         public GitHubPullRequestAuthor Author { get; set; }
 
+        [JsonPropertyName("state")]
+        public string State { get; set; }
+
+        [JsonPropertyName("draft")]
+        public bool IsDraft { get; set; }
+
+        [JsonPropertyName("merged")]
+        public bool IsMerged { get; set; }
+
+        [JsonPropertyName("mergeable")]
+        public bool? Mergeable { get; set; }
+
+        [JsonPropertyName("mergeable_state")]
+        public string MergeState { get; set; }
+
         public string DisplayTitle => $"#{Number} {Title}";
         public string BranchSummary => $"{Head?.Label} → {Base?.Label}";
     }
@@ -72,6 +87,9 @@ namespace SourceGit.Models
 
         [JsonPropertyName("label")]
         public string Label { get; set; }
+
+        [JsonPropertyName("ref")]
+        public string Ref { get; set; }
     }
 
     public class GitHubPullRequestAuthor

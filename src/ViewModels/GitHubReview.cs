@@ -11,7 +11,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace SourceGit.ViewModels
 {
-    public class GitHubReview : ObservableObject
+    public partial class GitHubReview : ObservableObject
     {
         public IReadOnlyList<Models.GitHubRepository> Remotes { get; }
 
@@ -122,13 +122,23 @@ namespace SourceGit.ViewModels
         }
 
         public GitHubReview(IEnumerable<Models.Remote> remotes)
+            : this(remotes, Services.GitHubReviewClient.Default)
         {
+        }
+
+        internal GitHubReview(IEnumerable<Models.Remote> remotes, Services.GitHubReviewClient client)
+        {
+            _anonymousClient = client;
+            _client = client;
             Remotes = remotes.Select(Models.GitHubRepository.FromRemote).OfType<Models.GitHubRepository>().ToList();
             _selectedRemote = Remotes.FirstOrDefault(remote => remote.RemoteName == "origin") ?? Remotes.FirstOrDefault();
         }
 
         public async Task RefreshAsync()
         {
+            if (IsBusy)
+                return;
+
             _listRequest?.Cancel();
             _selectionRequest?.Cancel();
 
@@ -146,7 +156,7 @@ namespace SourceGit.ViewModels
             _listRequest = request;
             try
             {
-                var pulls = await Services.GitHubReviewClient.Default.ListOpenPullRequestsAsync(remote, request.Token);
+                var pulls = await _client.ListOpenPullRequestsAsync(remote, request.Token);
                 if (request.IsCancellationRequested)
                     return;
 
@@ -181,6 +191,7 @@ namespace SourceGit.ViewModels
         private async Task LoadSelectionAsync()
         {
             _selectionRequest?.Cancel();
+            ResetReviewSelection();
 
             SelectedFile = null;
             Files = [];
@@ -197,9 +208,12 @@ namespace SourceGit.ViewModels
             ChecksStatus = App.Text("GitHubReview.LoadingChecks");
             using var request = new CancellationTokenSource();
             _selectionRequest = request;
+            var client = _client;
             try
             {
-                await Task.WhenAll(LoadFilesAsync(remote, pull, request.Token), LoadChecksAsync(remote, pull, request.Token));
+                await Task.WhenAll(LoadFilesAsync(client, remote, pull, request.Token),
+                    LoadChecksAsync(client, remote, pull, request.Token),
+                    LoadReviewThreadsAsync(client, remote, pull.Number, request.Token));
             }
             finally
             {
@@ -208,11 +222,10 @@ namespace SourceGit.ViewModels
             }
         }
 
-        private async Task LoadFilesAsync(Models.GitHubRepository remote, Models.GitHubPullRequest pull, CancellationToken token)
+        private async Task LoadFilesAsync(Services.GitHubReviewClient client, Models.GitHubRepository remote, Models.GitHubPullRequest pull, CancellationToken token)
         {
             try
             {
-                var client = Services.GitHubReviewClient.Default;
                 var files = await client.ListFilesAsync(remote, pull.Number, token);
                 var current = await client.GetPullRequestAsync(remote, pull.Number, token);
                 if (token.IsCancellationRequested)
@@ -233,6 +246,10 @@ namespace SourceGit.ViewModels
                     >= Services.GitHubReviewClient.PullRequestFileLimit => App.Text("GitHubReview.FileLimit"),
                     _ => string.Empty,
                 };
+                _reviewedPull = current;
+                NotifyReviewState();
+                if (IsConnected)
+                    await LoadMergeMethodsAsync(client, remote, current, token);
             }
             catch (Exception error) when (IsGitHubReadError(error))
             {
@@ -241,7 +258,7 @@ namespace SourceGit.ViewModels
             }
         }
 
-        private async Task LoadChecksAsync(Models.GitHubRepository remote, Models.GitHubPullRequest pull, CancellationToken token)
+        private async Task LoadChecksAsync(Services.GitHubReviewClient client, Models.GitHubRepository remote, Models.GitHubPullRequest pull, CancellationToken token)
         {
             if (string.IsNullOrEmpty(pull.Head?.Sha))
             {
@@ -251,7 +268,7 @@ namespace SourceGit.ViewModels
 
             try
             {
-                var checks = await Services.GitHubReviewClient.Default.ListCheckRunsAsync(remote, pull.Head.Sha, token);
+                var checks = await client.ListCheckRunsAsync(remote, pull.Head.Sha, token);
                 if (token.IsCancellationRequested)
                     return;
 
@@ -274,9 +291,12 @@ namespace SourceGit.ViewModels
         {
             return error switch
             {
-                HttpRequestException { StatusCode: HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests } =>
+                Services.GitHubReviewRequestException { RateLimited: true } or
+                HttpRequestException { StatusCode: HttpStatusCode.TooManyRequests } =>
                     App.Text("GitHubReview.RateLimited"),
-                HttpRequestException { StatusCode: HttpStatusCode.NotFound or HttpStatusCode.Unauthorized } =>
+                HttpRequestException { StatusCode: HttpStatusCode.Unauthorized } =>
+                    App.Text("GitHubReview.InvalidToken"),
+                HttpRequestException { StatusCode: HttpStatusCode.NotFound or HttpStatusCode.Forbidden } =>
                     App.Text("GitHubReview.Unavailable"),
                 HttpRequestException { StatusCode: { } status } =>
                     App.Text("GitHubReview.HttpError", (int)status),

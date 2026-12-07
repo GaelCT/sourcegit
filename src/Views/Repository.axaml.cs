@@ -94,8 +94,23 @@ namespace SourceGit.Views
 
         private void OnOpenGitHubReview(object sender, RoutedEventArgs e)
         {
-            if (DataContext is ViewModels.Repository { HasGitHubRemote: true } repo)
-                this.ShowWindow(new GitHubReview { DataContext = new ViewModels.GitHubReview(repo.Remotes) });
+            if (DataContext is not ViewModels.Repository { HasGitHubRemote: true } repo)
+                return;
+
+            if (_githubReviewWindow != null)
+                _githubReviewWindow.Activate();
+            else
+            {
+                if (!ReferenceEquals(_githubReviewRepo, repo))
+                {
+                    _githubReviewRepo = repo;
+                    _githubReviewModel = new ViewModels.GitHubReview(repo.Remotes);
+                }
+
+                _githubReviewWindow = new GitHubReview { DataContext = _githubReviewModel };
+                _githubReviewWindow.Closed += (_, _) => _githubReviewWindow = null;
+                this.ShowWindow(_githubReviewWindow);
+            }
 
             e.Handled = true;
         }
@@ -575,6 +590,9 @@ namespace SourceGit.Views
             }
         }
 
+        private ViewModels.Repository _githubReviewRepo;
+        private ViewModels.GitHubReview _githubReviewModel;
+        private GitHubReview _githubReviewWindow;
         private bool _isNormalSidebarVisible = true;
         private bool _isCommitSearchPanelVisible = false;
         private double _sidebarMinWidth = 200;

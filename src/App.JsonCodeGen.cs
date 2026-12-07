@@ -77,5 +77,14 @@ namespace SourceGit
     [JsonSerializable(typeof(List<Models.GitHubPullRequest>))]
     [JsonSerializable(typeof(List<Models.GitHubPullRequestFile>))]
     [JsonSerializable(typeof(Models.GitHubCheckRunsPage))]
+    [JsonSerializable(typeof(Models.GitHubPullRequestAuthor))]
+    [JsonSerializable(typeof(List<Models.GitHubReviewComment>))]
+    [JsonSerializable(typeof(List<Models.GitHubReviewReceipt>))]
+    [JsonSerializable(typeof(Models.GitHubReviewSubmission))]
+    [JsonSerializable(typeof(Models.GitHubRepoMergeSettings))]
+    [JsonSerializable(typeof(List<Models.GitHubBranchRule>))]
+    [JsonSerializable(typeof(Models.GitHubMergeSubmission))]
+    [JsonSerializable(typeof(Models.GitHubMergeReceipt))]
+    [JsonSerializable(typeof(Models.GitHubApiError))]
     internal partial class JsonCodeGen : JsonSerializerContext { }
 }

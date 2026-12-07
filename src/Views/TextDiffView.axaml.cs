@@ -735,33 +735,52 @@ namespace SourceGit.Views
 
         private void OnTextViewContextRequested(object sender, ContextRequestedEventArgs e)
         {
-            if (!CanCopyText())
+            var canCopy = CanCopyText();
+            var diffView = this.FindAncestorOfType<TextDiffView>();
+            if (!canCopy && diffView?.HasLineMenuExtension != true)
                 return;
 
-            var copy = new MenuItem();
-            copy.Header = App.Text("Copy");
-            copy.Icon = this.CreateMenuIcon("Icons.Copy");
-            copy.Click += async (_, ev) =>
-            {
-                await CopyWithoutIndicatorsAsync();
-                ev.Handled = true;
-            };
-
-            var copyAsPatch = new MenuItem();
-            copyAsPatch.Header = App.Text("CopyAsPatch");
-            copyAsPatch.Icon = this.CreateMenuIcon("Icons.Copy");
-            copyAsPatch.Click += async (_, ev) =>
-            {
-                await CopyAsPatchAsync();
-                ev.Handled = true;
-            };
-
             var menu = new ContextMenu();
-            menu.Items.Add(copy);
-            menu.Items.Add(copyAsPatch);
-            menu.Open(TextArea.TextView);
+            if (canCopy)
+            {
+                var copy = new MenuItem();
+                copy.Header = App.Text("Copy");
+                copy.Icon = this.CreateMenuIcon("Icons.Copy");
+                copy.Click += async (_, ev) =>
+                {
+                    await CopyWithoutIndicatorsAsync();
+                    ev.Handled = true;
+                };
+                menu.Items.Add(copy);
 
-            e.Handled = true;
+                var copyAsPatch = new MenuItem();
+                copyAsPatch.Header = App.Text("CopyAsPatch");
+                copyAsPatch.Icon = this.CreateMenuIcon("Icons.Copy");
+                copyAsPatch.Click += async (_, ev) =>
+                {
+                    await CopyAsPatchAsync();
+                    ev.Handled = true;
+                };
+                menu.Items.Add(copyAsPatch);
+            }
+
+            var textView = TextArea.TextView;
+            if (diffView?.HasLineMenuExtension == true &&
+                DataContext is ViewModels.TextDiffContext context)
+            {
+                var line = e.TryGetPosition(textView, out var point)
+                    ? textView.GetVisualLineFromVisualTop(point.Y + textView.VerticalOffset)?.FirstDocumentLine.LineNumber
+                    : TextArea.Caret.Line;
+                var lines = GetLines();
+                if (line is int row && row > 0 && row <= lines.Count)
+                    diffView.ExtendLineMenu(menu, context, lines[row - 1]);
+            }
+
+            if (menu.Items.Count > 0)
+            {
+                menu.Open(textView);
+                e.Handled = true;
+            }
         }
 
         private void OnTextViewPointerChanged(object sender, PointerEventArgs e)
@@ -1650,6 +1669,13 @@ namespace SourceGit.Views
             base.OnDataContextChanged(e);
             GotoLineBar?.Close();
         }
+
+        internal event Action<ContextMenu, ViewModels.TextDiffContext, Models.TextDiffLine> LineMenuOpening;
+
+        internal bool HasLineMenuExtension => LineMenuOpening != null;
+
+        internal void ExtendLineMenu(ContextMenu menu, ViewModels.TextDiffContext context, Models.TextDiffLine line) =>
+            LineMenuOpening?.Invoke(menu, context, line);
 
         public void ShowGotoLine()
         {
